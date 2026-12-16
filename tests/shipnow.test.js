@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { createApp } from '../src/app.js';
 import {
@@ -133,14 +135,26 @@ class InMemoryUserRepository {
 
 describe('ShipNow — Pre-entrega Módulo 1', () => {
   describe('1. Configuración de entorno y validación al arranque', () => {
+    let isolatedCwd;
+
+    before(() => {
+      isolatedCwd = mkdtempSync(join(tmpdir(), 'shipnow-env-test-'));
+    });
+
+    after(() => {
+      rmSync(isolatedCwd, { recursive: true, force: true });
+    });
+
     it('aborta el arranque con error descriptivo si falta MONGODB_URI', () => {
+      const serverEntry = join(process.cwd(), 'src/server.js');
       const result = spawnSync(
         process.execPath,
-        ['src/server.js'],
+        [serverEntry],
         {
-          cwd: process.cwd(),
+          cwd: isolatedCwd,
           env: { PATH: '', PORT: '8080', NODE_ENV: 'development' },
           encoding: 'utf8',
+          timeout: 5000,
         }
       );
 
@@ -150,14 +164,15 @@ describe('ShipNow — Pre-entrega Módulo 1', () => {
     });
 
     it('valida correctamente PORT, MONGODB_URI y NODE_ENV cuando están presentes', () => {
+      const configUrl = pathToFileURL(join(process.cwd(), 'src/config/index.js')).href;
       const result = spawnSync(
         process.execPath,
         [
           '-e',
-          "import('./src/config/index.js').then(({ envConfig }) => console.log(JSON.stringify(envConfig)))",
+          `import(${JSON.stringify(configUrl)}).then(({ envConfig }) => console.log(JSON.stringify(envConfig)))`,
         ],
         {
-          cwd: process.cwd(),
+          cwd: isolatedCwd,
           env: {
             PATH: '',
             PORT: '8080',
@@ -165,6 +180,7 @@ describe('ShipNow — Pre-entrega Módulo 1', () => {
             NODE_ENV: 'test',
           },
           encoding: 'utf8',
+          timeout: 5000,
         }
       );
 
