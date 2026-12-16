@@ -1,0 +1,19 @@
+# Dependencias
+node_modules/
+
+# Variables de entorno (nunca versionar secretos reales)
+.env
+.env.*
+!.env.example
+
+# Logs y temporales
+logs/
+*.log
+npm-debug.log*
+coverage/
+
+# Sistema operativo / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
