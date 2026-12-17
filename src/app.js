@@ -16,10 +16,10 @@ export function createApp(dependencies = {}) {
     });
   });
 
-  const apiRouter =
-    dependencies.productController || dependencies.userController
-      ? buildApiRouter(dependencies)
-      : defaultApiRouter;
+  const hasCustomControllers = Object.keys(dependencies).length > 0;
+  const apiRouter = hasCustomControllers
+    ? buildApiRouter(dependencies)
+    : defaultApiRouter;
 
   app.use('/api', apiRouter);
   app.use(notFoundHandler);

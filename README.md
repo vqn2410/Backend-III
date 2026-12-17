@@ -1,4 +1,4 @@
-# ShipNow API — Pre-entrega Módulo 1
+# ShipNow API — Pre-entrega Módulo 2 (Mocking y Carga de Datos)
 
 - **Alumno:** Vergara Nicolas
 - **Curso:** Programación Backend (III): Testing y Escalabilidad
@@ -9,7 +9,11 @@
 
 ## Descripción del Proyecto
 
-**ShipNow** es una API RESTful construida desde cero con **Node.js**, **Express** y **MongoDB (Mongoose)** aplicando una **arquitectura profesional de 3 capas** (`Controller → Service → Repository`), validación estricta de variables de entorno al inicio (*fail-fast*) y centralización de constantes de dominio inmutables mediante `Object.freeze`.
+**ShipNow** es una API RESTful desarrollada en **Node.js**, **Express** y **MongoDB (Mongoose)** organizada en una **arquitectura profesional de 3 capas** (`Controller → Service → Repository`), con configuración de entorno validada al arranque (*fail-fast*), constantes de dominio congeladas (`Object.freeze`) y un **sistema integral de Mocking y Seeding controlado** bajo `/api/mocks`.
+
+> **Ramas del repositorio:**
+> - `pre-entrega-1`: Estado congelado de la Pre-entrega del Módulo 1.
+> - `main`: Pre-entrega del Módulo 2 (Mocking y carga controlada de datos de prueba para Usuarios, Repartidores, Pedidos y Entregas).
 
 ---
 
@@ -17,43 +21,58 @@
 
 ```text
 Backend-III/
-├── .env.example                 # Plantilla de variables de entorno requeridas (sin secretos)
-├── .gitignore                   # Exclusión de .env, node_modules y archivos temporales
+├── .env.example                    # Plantilla de variables de entorno requeridas (sin secretos)
+├── .gitignore                      # Exclusión de .env, node_modules y archivos temporales
 ├── package.json
 ├── README.md
 ├── src/
-│   ├── app.js                   # Configuración de middlewares y montaje de rutas Express
-│   ├── server.js                # Bootstrap del servidor HTTP y conexión a MongoDB
+│   ├── app.js                      # Configuración de middlewares y montaje de rutas Express
+│   ├── server.js                   # Bootstrap del servidor HTTP y conexión a MongoDB
 │   ├── config/
-│   │   ├── env.config.js        # Único punto de lectura y validación de process.env
-│   │   ├── database.js          # Conexión y desconexión de Mongoose
-│   │   └── index.js             # Punto de exportación unificado de configuración
+│   │   ├── env.config.js           # Único punto de lectura y validación de process.env
+│   │   ├── database.js             # Conexión y desconexión de Mongoose
+│   │   └── index.js                # Exportación unificada de configuración
 │   ├── constants/
-│   │   └── index.js             # Diccionarios inmutables (Object.freeze): roles y estados
+│   │   └── index.js                # Constantes congeladas (roles, estados, prioridades, límites)
 │   ├── models/
-│   │   ├── product.model.js     # Esquema Mongoose de Productos
-│   │   └── user.model.js        # Esquema Mongoose de Usuarios
+│   │   ├── product.model.js        # Esquema Mongoose de Productos
+│   │   ├── user.model.js           # Esquema Mongoose de Usuarios y Repartidores
+│   │   ├── order.model.js          # Esquema Mongoose de Pedidos (customer -> User)
+│   │   └── delivery.model.js       # Esquema Mongoose de Entregas (order -> Order, courier -> User)
 │   ├── repositories/
-│   │   ├── product.repository.js # Acceso a datos de Productos (filtros y proyecciones)
-│   │   └── user.repository.js    # Acceso a datos de Usuarios (ocultamiento de password)
+│   │   ├── product.repository.js   # Persistencia y proyecciones de Productos
+│   │   ├── user.repository.js      # Persistencia, insertMany y ocultamiento de password
+│   │   ├── order.repository.js     # Persistencia, populate de cliente y lote de Pedidos
+│   │   └── delivery.repository.js  # Persistencia, populate de pedido/repartidor y lote de Entregas
 │   ├── services/
-│   │   ├── product.service.js   # Reglas de negocio de Productos (stock, estados, permisos)
-│   │   └── user.service.js      # Reglas de negocio de Usuarios (roles, unicidad, hashing)
+│   │   ├── product.service.js      # Reglas de negocio de Productos
+│   │   ├── user.service.js         # Reglas de negocio de Usuarios
+│   │   ├── order.service.js        # Reglas de negocio de Pedidos (cálculo de total y estados)
+│   │   ├── delivery.service.js     # Reglas de negocio de Entregas (coherencia estado/repartidor)
+│   │   └── mock.service.js         # Orquestación de mocks en memoria y seeding controlado en DB
 │   ├── controllers/
-│   │   ├── product.controller.js # Adaptador HTTP (req/res) para Productos
-│   │   └── user.controller.js    # Adaptador HTTP (req/res) para Usuarios
+│   │   ├── product.controller.js
+│   │   ├── user.controller.js
+│   │   ├── order.controller.js
+│   │   ├── delivery.controller.js
+│   │   └── mock.controller.js      # Controlador HTTP de /api/mocks
 │   ├── routes/
-│   │   ├── index.js             # Enrutador raíz (/api)
-│   │   ├── product.routes.js    # Mapeo mínimo ruta → ProductController
-│   │   └── user.routes.js       # Mapeo mínimo ruta → UserController
+│   │   ├── index.js                # Enrutador raíz (/api)
+│   │   ├── product.routes.js
+│   │   ├── user.routes.js
+│   │   ├── order.routes.js
+│   │   ├── delivery.routes.js
+│   │   └── mock.routes.js          # Router mínimo bajo /api/mocks
 │   ├── middlewares/
-│   │   └── errorHandler.js      # Manejo centralizado de errores HTTP y rutas 404
+│   │   └── errorHandler.js         # Manejo centralizado de errores HTTP y rutas 404
 │   └── utils/
-│       ├── AppError.js          # Error tipado con código de estado HTTP
-│       ├── constants.js         # Re-exportación de constantes del dominio
-│       └── password.js          # Hashing seguro con node:crypto (scrypt)
+│       ├── AppError.js             # Error de dominio tipado con status HTTP
+│       ├── constants.js            # Re-exportación de constantes
+│       ├── mockGenerator.js        # Constructores de entidades simuladas con @faker-js/faker
+│       └── password.js             # Hashing seguro con node:crypto (scrypt)
 └── tests/
-    └── shipnow.test.js          # Tests de entorno, arquitectura y flujo HTTP en 3 capas
+    ├── shipnow.test.js             # Tests de entorno, aislamiento de capas, Products y Users
+    └── mocks.test.js               # Tests de mocking sin persistencia y seeding relacional
 ```
 
 ---
@@ -62,25 +81,16 @@ Backend-III/
 
 ### 1. Requisitos previos
 - **Node.js** `v20` o superior.
-- Una instancia de **MongoDB** ejecutándose localmente o un cluster en **MongoDB Atlas**.
+- **MongoDB** ejecutándose localmente o en **MongoDB Atlas**.
 
-### 2. Clonar el repositorio e instalar dependencias
+### 2. Instalar dependencias y configurar variables de entorno
 
 ```bash
-git clone https://github.com/vqn2410/Backend-III.git
-cd Backend-III
 npm install
-```
-
-### 3. Configurar las variables de entorno
-
-Copia el archivo `.env.example` hacia `.env` y completa los valores correspondientes a tu entorno:
-
-```bash
 cp .env.example .env
 ```
 
-Ejemplo de configuración en `.env`:
+Completa `.env` con tus valores locales:
 
 ```dotenv
 PORT=8080
@@ -88,67 +98,100 @@ MONGODB_URI=mongodb://127.0.0.1:27017/shipnow
 NODE_ENV=development
 ```
 
-> **Validación Fail-Fast:** Si falta cualquiera de las variables críticas (`PORT`, `MONGODB_URI` o `NODE_ENV`) o tiene un formato inválido, `src/config/env.config.js` lanza un `[ConfigError]` descriptivo y detiene el arranque antes de abrir puertos o intentar operaciones inconsistentes.
-
-### 4. Iniciar el servidor
+### 3. Iniciar el servidor y correr tests
 
 ```bash
-# Modo desarrollo (con recarga automática)
+# Modo desarrollo
 npm run dev
 
-# Modo producción / estándar
+# Modo estándar
 npm start
-```
 
-### 5. Ejecutar las pruebas automatizadas
-
-```bash
+# Ejecutar toda la suite de tests automatizados
 npm test
 ```
 
 ---
 
-## ¿Por qué separar la lógica entre `Service` y `Repository`?
+## Módulo de Mocking y Carga de Datos (`/api/mocks`)
 
-La separación entre **Service** y **Repository** evita acoplar las reglas del negocio de ShipNow con el motor de base de datos (**Mongoose/MongoDB**) y previene tanto los repositorios *"pasamanos"* como los modelos sobrecargados:
+El módulo de mocking utiliza `@faker-js/faker` (locale español) respetando estrictamente la separación por capas (`mock.routes.js → MockController → MockService → Repositories`) y las constantes congeladas en `src/constants/index.js`:
 
-1. **Responsabilidad del `Repository` (Encapsulamiento de Persistencia):**
-   - Es la **única capa** que conoce Mongoose, `ObjectId`, consultas y operadores de MongoDB.
-   - **No es un simple pasamanos (`model.find()`):** aplica por defecto filtros de registros activos (`isActive: true` para *soft-delete*), valida identificadores `ObjectId` antes de consultar para no filtrar errores internos de Mongoose hacia capas superiores, ordena resultados y define **proyecciones seguras** (por ejemplo, `UserRepository` excluye siempre `-password -__v -isActive` para impedir fugas accidentales de hashes de contraseñas).
-   - No toma decisiones comerciales ni valida permisos de negocio: únicamente recupera y persiste entidades limpias (`.lean()`).
+- **Roles de usuario (`USER_ROLES`):** `ADMIN`, `USER`, `DELIVERY` (repartidor).
+- **Estados de pedido (`ORDER_STATUS`):** `PENDING`, `CONFIRMED`, `IN_TRANSIT`, `DELIVERED`, `CANCELLED`.
+- **Prioridades de pedido (`ORDER_PRIORITY`):** `LOW`, `NORMAL`, `HIGH`, `EXPRESS`.
+- **Estados de entrega (`DELIVERY_STATUS`):** `PENDING_ASSIGNMENT`, `ASSIGNED`, `IN_TRANSIT`, `DELIVERED`, `FAILED`.
+- **Control de volumen (`MOCK_LIMITS`):** Todas las cantidades se validan entre `1` y `100` registros por petición (`400 Bad Request` fuera de rango).
 
-2. **Responsabilidad del `Service` (Lógica de Negocio Pura):**
-   - Desconoce si los datos provienen de MongoDB, PostgreSQL o un repositorio en memoria (lo que permite inyectar repositorios *in-memory* en los tests sin levantar una base real).
-   - **Reglas de negocio en `ProductService`:** calcula y sincroniza automáticamente el estado del producto (`PRODUCT_STATUS.AVAILABLE` vs `PRODUCT_STATUS.OUT_OF_STOCK`) según el stock disponible, filtra productos agotados del catálogo público por defecto, verifica unicidad de `SKU` y restringe las bajas lógicas al rol `USER_ROLES.ADMIN`.
-   - **Reglas de negocio en `UserService`:** valida que los roles asignados pertenezcan estrictamente al diccionario inmutable `USER_ROLES` (`ADMIN`, `USER`), verifica unicidad de correo electrónico, normaliza entradas y aplica hashing criptográfico (`scrypt`) a las contraseñas antes de delegar el guardado al repositorio.
+### Relaciones y Coherencia de Datos Generados
 
-3. **Responsabilidad del `Controller` y `Router` (Transporte HTTP):**
-   - Las rutas (`src/routes/`) son mínimas y solo conectan cada verbo/path con el método del controlador.
-   - Los controladores (`src/controllers/`) únicamente traducen `req` (params, query, body, headers) en llamadas al `Service` y devuelven el código de estado HTTP correspondiente (`HTTP_STATUS`).
+1. **Pedido ↔ Usuario (`order.customer`):** Cada pedido referencia el `_id` de un usuario cliente con rol `USER_ROLES.USER` y calcula `totalAmount` a partir de sus ítems.
+2. **Entrega ↔ Pedido (`delivery.order`):** Cada entrega referencia el `_id` de un pedido, sincroniza su dirección de destino (`destinationAddress === order.shippingAddress`) y deriva un estado coherente con el pedido.
+3. **Entrega ↔ Repartidor (`delivery.courier`):**
+   - Si la entrega está en `PENDING_ASSIGNMENT`, `courier` queda en `null`.
+   - Si la entrega está `ASSIGNED`, `IN_TRANSIT`, `DELIVERED` o `FAILED`, `courier` referencia el `_id` de un usuario con rol coherente `USER_ROLES.DELIVERY`.
 
 ---
 
-## Endpoints Principales
+### 1. Endpoints de Simulación (NO guardan datos en MongoDB)
 
-### Healthcheck
-| Método | Ruta | Descripción |
-| :--- | :--- | :--- |
-| `GET` | `/health` | Verifica el estado operativo del servicio |
+| Método | Ruta | Parámetros Query | Descripción |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/mocks/users` | `?qty=5` *(default: 10)* | Genera usuarios simulados con roles válidos (`USER`, `DELIVERY`, `ADMIN`) sin exponer `password`. |
+| `GET` | `/api/mocks/couriers` | `?qty=5` *(default: 10)* | Genera repartidores simulados exclusivamente con rol `DELIVERY`. |
+| `GET` | `/api/mocks/orders` | `?qty=5` *(default: 10)* | Genera pedidos simulados con estados/prioridades válidos asociados a clientes simulados. |
+| `GET` | `/api/mocks/deliveries` | `?qty=5` *(default: 10)* | Genera entregas simuladas asociadas a pedidos y, cuando corresponde, a repartidores. |
+| `GET` | `/api/mocks/dataset` | `?users=4&couriers=2&orders=6` | Devuelve en memoria el grafo completo `{ users, couriers, orders, deliveries }` con todos sus `_id` vinculados entre sí. |
 
-### Productos (`/api/products`)
-| Método | Ruta | Descripción |
-| :--- | :--- | :--- |
-| `GET` | `/api/products` | Lista productos con stock disponible (`?category=...&includeOutOfStock=true`) |
-| `GET` | `/api/products/:id` | Obtiene el detalle de un producto por ID |
-| `POST` | `/api/products` | Crea un producto validando SKU único y asignando estado según stock |
-| `PUT` | `/api/products/:id` | Actualiza datos/stock y recalcula automáticamente su estado |
-| `DELETE` | `/api/products/:id` | Baja lógica del producto (requiere rol `ADMIN` si se envía `x-user-role`) |
+#### Ejemplos de prueba con `curl` (sin persistencia)
 
-### Usuarios (`/api/users`)
-| Método | Ruta | Descripción |
-| :--- | :--- | :--- |
-| `GET` | `/api/users` | Lista usuarios activos sin exponer contraseñas (`?role=ADMIN\|USER`) |
-| `GET` | `/api/users/:id` | Obtiene un usuario activo por ID |
-| `POST` | `/api/users` | Registra un usuario validando email único, rol constante y hashing de clave |
-| `PUT` | `/api/users/:id` | Actualiza perfil, rol o estado usando constantes inmutables |
-| `DELETE` | `/api/users/:id` | Desactiva lógicamente una cuenta (requiere rol `ADMIN` si se envía `x-user-role`) |
+```bash
+# Generar 2 usuarios simulados en memoria
+curl "http://localhost:8080/api/mocks/users?qty=2"
+
+# Generar 3 repartidores simulados (rol DELIVERY)
+curl "http://localhost:8080/api/mocks/couriers?qty=3"
+
+# Generar un dataset relacional completo sin tocar MongoDB
+curl "http://localhost:8080/api/mocks/dataset?users=3&couriers=2&orders=4"
+```
+
+---
+
+### 2. Endpoint de Carga Controlada en MongoDB (`POST /api/mocks/seed`)
+
+Inserta registros reales de prueba en MongoDB en orden referencial (`Users/Couriers → Orders → Deliveries`) a través de `UserRepository`, `OrderRepository` y `DeliveryRepository`, almacenando contraseñas hasheadas con `scrypt`.
+
+- **Por query param rápido:** `POST /api/mocks/seed?qty=10` (inserta `10` clientes, `5` repartidores, `10` pedidos vinculados a esos clientes y `10` entregas vinculadas a esos pedidos y repartidores).
+- **Por body JSON personalizado:** permite controlar cantidades individuales (`1..100`) para `users`, `couriers` y `orders`.
+
+#### Ejemplos de carga de datos de prueba
+
+```bash
+# Opción A: Carga rápida por query (?qty=6)
+curl -X POST "http://localhost:8080/api/mocks/seed?qty=6"
+
+# Opción B: Carga personalizada por JSON body
+curl -X POST "http://localhost:8080/api/mocks/seed" \
+  -H "Content-Type: application/json" \
+  -d '{ "users": 5, "couriers": 3, "orders": 8 }'
+```
+
+#### Verificación de los registros insertados en MongoDB
+
+Una vez ejecutado `POST /api/mocks/seed`, puedes consultar las colecciones reales pobladas (`populate`) desde los endpoints de dominio:
+
+```bash
+curl "http://localhost:8080/api/users"
+curl "http://localhost:8080/api/users?role=DELIVERY"
+curl "http://localhost:8080/api/orders"
+curl "http://localhost:8080/api/deliveries"
+```
+
+---
+
+## Separación de Responsabilidades (`Service` vs `Repository`)
+
+- **`Repositories` (`src/repositories/`):** Único punto de contacto con Mongoose. Encapsulan validación de `ObjectId`, filtros por defecto (`isActive: true`), `.populate()` de relaciones (`customer`, `order`, `courier`), inserciones por lote (`insertMany`) y proyecciones seguras (`-password -__v -isActive`).
+- **`Services` (`src/services/`):** Contienen la lógica de negocio pura sin importar Mongoose (cálculo de estados por stock, cálculo de `totalAmount`, validación de roles/estados/prioridades mediante constantes congeladas, límites `1..100` en `MockService` y orquestación transaccional de relaciones en `seedDatabase`).
+- **`Controllers` y `Routes` (`src/controllers/`, `src/routes/`):** Rutas mínimas que conectan el path HTTP con el método del controlador, sin lógica de negocio ni acceso a base de datos.

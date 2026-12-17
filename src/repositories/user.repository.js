@@ -47,6 +47,17 @@ export class UserRepository {
     return plain;
   }
 
+  async createMany(usersData) {
+    const createdDocs = await UserModel.insertMany(usersData, { ordered: true });
+    return createdDocs.map((doc) => {
+      const plain = doc.toObject();
+      delete plain.password;
+      delete plain.__v;
+      delete plain.isActive;
+      return plain;
+    });
+  }
+
   async updateById(id, updateData) {
     if (!mongoose.isValidObjectId(id)) {
       return null;
