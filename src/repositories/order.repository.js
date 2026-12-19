@@ -15,7 +15,10 @@ export class OrderRepository {
       filter.priority = priority;
     }
 
-    if (customer && mongoose.isValidObjectId(customer)) {
+    if (customer !== undefined) {
+      if (!mongoose.isValidObjectId(customer)) {
+        return [];
+      }
       filter.customer = customer;
     }
 

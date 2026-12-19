@@ -26,6 +26,8 @@ export function generateMockUser({ role, includePassword = false } = {}) {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9.]/g, '')
+    .replace(/\.+/g, '.')
+    .replace(/^\.|\.$/g, '')
     .toLowerCase();
 
   const now = new Date();
@@ -102,7 +104,10 @@ function resolveDeliveryStatusFromOrder(orderStatus, hasCouriers) {
     case ORDER_STATUS.DELIVERED:
       return DELIVERY_STATUS.DELIVERED;
     case ORDER_STATUS.CANCELLED:
-      return DELIVERY_STATUS.FAILED;
+      return faker.helpers.arrayElement([
+        DELIVERY_STATUS.PENDING_ASSIGNMENT,
+        DELIVERY_STATUS.FAILED,
+      ]);
     default:
       return DELIVERY_STATUS.PENDING_ASSIGNMENT;
   }

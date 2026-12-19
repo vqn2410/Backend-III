@@ -11,7 +11,10 @@ export class DeliveryRepository {
       filter.status = status;
     }
 
-    if (courier && mongoose.isValidObjectId(courier)) {
+    if (courier !== undefined) {
+      if (!mongoose.isValidObjectId(courier)) {
+        return [];
+      }
       filter.courier = courier;
     }
 

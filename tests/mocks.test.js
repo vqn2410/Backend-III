@@ -15,10 +15,19 @@ import { DeliveryController } from '../src/controllers/delivery.controller.js';
 import { MockController } from '../src/controllers/mock.controller.js';
 import { OrderController } from '../src/controllers/order.controller.js';
 import { UserController } from '../src/controllers/user.controller.js';
+import { DeliveryModel } from '../src/models/delivery.model.js';
+import { OrderModel } from '../src/models/order.model.js';
+import { UserModel } from '../src/models/user.model.js';
 import { DeliveryService } from '../src/services/delivery.service.js';
 import { MockService } from '../src/services/mock.service.js';
 import { OrderService } from '../src/services/order.service.js';
 import { UserService } from '../src/services/user.service.js';
+import {
+  generateMockCourier,
+  generateMockDelivery,
+  generateMockOrder,
+  generateMockUser,
+} from '../src/utils/mockGenerator.js';
 
 class InMemoryUserRepository {
   constructor() {
@@ -170,11 +179,23 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  it('congela las nuevas constantes de pedidos, prioridades, entregas y límites de mocking', () => {
+  it('congela las constantes de pedidos, prioridades, entregas y límites de mocking', () => {
     for (const dict of [ORDER_STATUS, ORDER_PRIORITY, DELIVERY_STATUS, MOCK_LIMITS]) {
       assert.equal(Object.isFrozen(dict), true);
     }
     assert.equal(USER_ROLES.DELIVERY, 'DELIVERY');
+  });
+
+  it('los documentos generados pasan la validación real de esquemas de Mongoose', async () => {
+    const customer = generateMockUser({ role: USER_ROLES.USER, includePassword: true });
+    const courier = generateMockCourier({ includePassword: true });
+    const order = generateMockOrder({ customerId: customer._id });
+    const delivery = generateMockDelivery({ order, courierIds: [courier._id] });
+
+    await new UserModel(customer).validate();
+    await new UserModel(courier).validate();
+    await new OrderModel(order).validate();
+    await new DeliveryModel(delivery).validate();
   });
 
   it('GET /api/mocks/* genera datos simulados válidos sin guardarlos en la base de datos', async () => {
@@ -207,11 +228,16 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
       assert.match(order.customer, /^[0-9a-f]{24}$/);
     }
 
-    const datasetRes = await fetch(
-      `${baseUrl}/api/mocks/dataset?users=4&couriers=2&orders=12`
+    const deliveriesRes = await fetch(`${baseUrl}/api/mocks/deliveries?qty=4`);
+    assert.equal(deliveriesRes.status, HTTP_STATUS.OK);
+    const deliveriesBody = await deliveriesRes.json();
+    assert.equal(deliveriesBody.count, 4);
+
+    const rootMocksRes = await fetch(
+      `${baseUrl}/api/mocks?users=4&couriers=2&orders=12`
     );
-    assert.equal(datasetRes.status, HTTP_STATUS.OK);
-    const { data: dataset } = await datasetRes.json();
+    assert.equal(rootMocksRes.status, HTTP_STATUS.OK);
+    const { data: dataset } = await rootMocksRes.json();
 
     const userIds = new Set(dataset.users.map((u) => u._id));
     const courierIds = new Set(dataset.couriers.map((c) => c._id));
@@ -237,7 +263,7 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
     assert.equal(deliveryRepo.items.size, 0);
   });
 
-  it('rechaza cantidades inválidas o fuera del rango controlado con 400 Bad Request', async () => {
+  it('rechaza cantidades inválidas, rangos excedidos o pedidos sin clientes con 400 Bad Request', async () => {
     const zeroRes = await fetch(`${baseUrl}/api/mocks/users?qty=0`);
     assert.equal(zeroRes.status, HTTP_STATUS.BAD_REQUEST);
 
@@ -246,10 +272,17 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
       { method: 'POST' }
     );
     assert.equal(overflowRes.status, HTTP_STATUS.BAD_REQUEST);
+
+    const orphanOrdersRes = await fetch(`${baseUrl}/api/mocks/seed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ users: 0, couriers: 2, orders: 5 }),
+    });
+    assert.equal(orphanOrdersRes.status, HTTP_STATUS.BAD_REQUEST);
     assert.equal(userRepo.items.size, 0);
   });
 
-  it('POST /api/mocks/seed inserta registros de forma controlada respetando relaciones y roles', async () => {
+  it('POST /api/mocks/seed soporta tanto carga por ?qty como carga relacional controlada respetando roles y vínculos', async () => {
     const seedRes = await fetch(`${baseUrl}/api/mocks/seed`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -267,7 +300,6 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
       total: 22,
     });
 
-    // Verifica persistencia real, hashing de passwords y ocultamiento en respuesta
     assert.equal(userRepo.items.size, 6);
     assert.equal(orderRepo.items.size, 8);
     assert.equal(deliveryRepo.items.size, 8);
@@ -279,7 +311,6 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
       assert.equal('password' in returnedUser, false);
     }
 
-    // Verifica relaciones persistidas: pedido ↔ usuario, entrega ↔ pedido y repartidor con rol DELIVERY
     for (const order of orderRepo.items.values()) {
       const customer = userRepo.items.get(order.customer);
       assert.ok(customer);
@@ -299,6 +330,22 @@ describe('ShipNow — Pre-entrega Módulo 2 (Mocking y Carga de Datos)', () => {
         assert.equal(courier.role, USER_ROLES.DELIVERY);
       }
     }
+
+    // También soporta carga granular de una única colección (ej. solo usuarios)
+    const usersOnlyRes = await fetch(`${baseUrl}/api/mocks/seed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ users: 3 }),
+    });
+    assert.equal(usersOnlyRes.status, HTTP_STATUS.CREATED);
+    const usersOnlyBody = await usersOnlyRes.json();
+    assert.deepEqual(usersOnlyBody.inserted, {
+      users: 3,
+      couriers: 0,
+      orders: 0,
+      deliveries: 0,
+      total: 3,
+    });
 
     // Verifica lectura posterior por los endpoints reales de negocio
     const persistedCouriersRes = await fetch(

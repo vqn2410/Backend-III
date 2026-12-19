@@ -137,11 +137,12 @@ El módulo de mocking utiliza `@faker-js/faker` (locale español) respetando est
 
 | Método | Ruta | Parámetros Query | Descripción |
 | :--- | :--- | :--- | :--- |
+| `GET` | `/api/mocks` | `?users=4&couriers=2&orders=6` | Devuelve en memoria el grafo completo `{ users, couriers, orders, deliveries }` sin guardar en DB. |
+| `GET` | `/api/mocks/dataset` | `?users=4&couriers=2&orders=6` | Alias explícito del dataset relacional completo en memoria. |
 | `GET` | `/api/mocks/users` | `?qty=5` *(default: 10)* | Genera usuarios simulados con roles válidos (`USER`, `DELIVERY`, `ADMIN`) sin exponer `password`. |
 | `GET` | `/api/mocks/couriers` | `?qty=5` *(default: 10)* | Genera repartidores simulados exclusivamente con rol `DELIVERY`. |
 | `GET` | `/api/mocks/orders` | `?qty=5` *(default: 10)* | Genera pedidos simulados con estados/prioridades válidos asociados a clientes simulados. |
 | `GET` | `/api/mocks/deliveries` | `?qty=5` *(default: 10)* | Genera entregas simuladas asociadas a pedidos y, cuando corresponde, a repartidores. |
-| `GET` | `/api/mocks/dataset` | `?users=4&couriers=2&orders=6` | Devuelve en memoria el grafo completo `{ users, couriers, orders, deliveries }` con todos sus `_id` vinculados entre sí. |
 
 #### Ejemplos de prueba con `curl` (sin persistencia)
 
@@ -171,10 +172,15 @@ Inserta registros reales de prueba en MongoDB en orden referencial (`Users/Couri
 # Opción A: Carga rápida por query (?qty=6)
 curl -X POST "http://localhost:8080/api/mocks/seed?qty=6"
 
-# Opción B: Carga personalizada por JSON body
+# Opción B: Carga personalizada por JSON body (relacional completa)
 curl -X POST "http://localhost:8080/api/mocks/seed" \
   -H "Content-Type: application/json" \
   -d '{ "users": 5, "couriers": 3, "orders": 8 }'
+
+# Opción C: Carga granular de una colección puntual (ej. solo 10 usuarios)
+curl -X POST "http://localhost:8080/api/mocks/seed" \
+  -H "Content-Type: application/json" \
+  -d '{ "users": 10 }'
 ```
 
 #### Verificación de los registros insertados en MongoDB
